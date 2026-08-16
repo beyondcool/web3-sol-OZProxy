@@ -198,7 +198,7 @@ git commit -m "test: add upgrade lifecycle test for LogicV1 -> LogicV2 (red)"
 
 **Interfaces:**
 - Consumes: Task 2's required ABI (listed above); `Initializable` and `OwnableUpgradeable` from `@openzeppelin/contracts-upgradeable` (v5).
-- Produces: storage layout V1 = `Initializable` + `OwnableUpgradeable` slots, then `value`; V2 = same + `bonus` appended. `deployProxy(LogicV1, [owner])` and `upgradeProxy(addr, LogicV2)` in later tasks reference exactly these contract names and the `initialize(address)` entry point.
+- Produces: storage layout V1 = OZ v5 base state (ERC-7201 namespaced, high keccak slots) + own `value` at slot 0; V2 = same + `bonus` appended at slot 1. Append-only rule holds. `deployProxy(LogicV1, [owner])` and `upgradeProxy(addr, LogicV2)` in later tasks reference exactly these contract names and the `initialize(address)` entry point.
 
 - [ ] **Step 1: Write `contracts/LogicV1.sol`**
 
@@ -221,7 +221,9 @@ contract LogicV1 is Initializable, OwnableUpgradeable {
         _disableInitializers();
     }
 
-    function initialize(address initialOwner) external initializer {
+    // NOTE: `public` (not `external`) — upgrades-core error-001 does not recognize
+    // `external` parent initializers, which would break the V2 upgrade validation.
+    function initialize(address initialOwner) public initializer {
         __Ownable_init(initialOwner);
     }
 

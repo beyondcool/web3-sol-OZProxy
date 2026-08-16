@@ -89,7 +89,9 @@ contract LogicV1 is Initializable, OwnableUpgradeable {
         _disableInitializers();
     }
 
-    function initialize(address initialOwner) external initializer {
+    // NOTE: `public` (not `external`) — upgrades-core error-001 does not recognize
+    // `external` parent initializers, which would break the V2 upgrade validation.
+    function initialize(address initialOwner) public initializer {
         __Ownable_init(initialOwner);
     }
 
@@ -107,7 +109,8 @@ contract LogicV1 is Initializable, OwnableUpgradeable {
 要点：
 - 继承 `Initializable` + `OwnableUpgradeable`；构造函数 `_disableInitializers()` 防实现合约被直接初始化。
 - OZ v5 的 `__Ownable_init(address initialOwner)` 直接接收初始 owner。
-- `initialize` 带 `initializer` 修饰符，只能调用一次。
+- `initialize` 用 `public`（非 `external`）声明，带 `initializer` 修饰符：upgrades-core 校验 V2 升级时不识别 `external` 的父 initializer（error-001 "Missing initializer"），`public` 是 OZ v5 规范写法，ABI 一致。
+- OZ v5 基类状态走 ERC-7201 命名空间槽（高位 keccak 槽），本合约自有存储 `value` 物理位于 slot 0（非"排在 OZ 槽之后"），V2 追加 `bonus` 于 slot 1。
 
 **`contracts/LogicV2.sol`**
 

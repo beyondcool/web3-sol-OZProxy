@@ -55,3 +55,52 @@ After setting the variable, you can run the deployment with the Sepolia network:
 ```shell
 npx hardhat ignition deploy --network sepolia ignition/modules/Counter.ts
 ```
+
+## 可升级合约示例（OpenZeppelin Transparent Proxy）
+
+本目录是一个可升级合约的参照模板：逻辑合约 `LogicV1` / `LogicV2`，通过 `@openzeppelin/hardhat-upgrades` 自动部署逻辑实现、`TransparentUpgradeableProxy` 与 `ProxyAdmin`。新项目可直接照抄本模板。
+
+### 文件布局
+- `contracts/LogicV1.sol`、`contracts/LogicV2.sol` — 可升级逻辑合约（V2 继承 V1，仅追加存储槽）
+- `scripts/deploy-proxy.ts` — 部署 V1 代理（自动部署实现 + ProxyAdmin）
+- `scripts/upgrade-proxy.ts` — 将代理升级到 V2
+- `test/LogicUpgrade.ts` — 部署→升级→状态保留→新功能 的完整生命周期测试
+
+### 运行
+
+```bash
+# 测试（完整升级生命周期）
+npx hardhat test mocha
+
+# 本地持久链：起一个 node，再依次跑 deploy / upgrade（两条命令共享链状态）
+npx hardhat node                                          # 终端 1，保持运行
+npx hardhat run scripts/deploy-proxy.ts --network localhost      # 终端 2，记下 Proxy 地址
+PROXY_ADDRESS=<proxy地址> npx hardhat run scripts/upgrade-proxy.ts --network localhost
+
+# 上测试网（需配置 SEPOLIA_RPC_URL / SEPOLIA_PRIVATE_KEY）
+npx hardhat run scripts/deploy-proxy.ts --network sepolia
+```
+
+### Hardhat 3 下的关键 API
+
+与 Hardhat 2（`const { upgrades } = require("hardhat")`）不同，Hardhat 3 中 `upgrades` 是**工厂函数**：
+
+```ts
+import hre from "hardhat";
+import { upgrades } from "@openzeppelin/hardhat-upgrades";
+
+const connection = await hre.network.create();   // 只建一次，全程共享
+const api = await upgrades(hre, connection);
+
+const proxy = await api.deployProxy(LogicV1, [owner], { kind: "transparent" });
+const impl  = await api.erc1967.getImplementationAddress(await proxy.getAddress());
+const admin = await api.erc1967.getAdminAddress(await proxy.getAddress());
+```
+
+`deployProxy` 会自动：校验合约升级安全性 → 部署逻辑实现 → 部署 `ProxyAdmin` → 部署 `TransparentUpgradeableProxy` → 调用 `initialize(...)`。`upgradeProxy` 复用既有 `ProxyAdmin`，仅替换实现地址，并校验新旧存储布局兼容。
+
+### 新项目如何照抄
+1. 安装依赖并注册插件（见 `hardhat.config.ts`）。
+2. 复制 `LogicV1/V2`，按业务改名并调整 `initialize` 参数（注意：新版本只允许在末尾追加存储槽）。
+3. 复制两个脚本与生命周期测试，替换合约名。
+4. 新增版本时继续 `is LogicV1` 继承并追加存储槽。

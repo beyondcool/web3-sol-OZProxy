@@ -79,7 +79,10 @@ PROXY_ADDRESS=<proxy地址> npx hardhat run scripts/upgrade-proxy.ts --network l
 
 # 上测试网（需配置 SEPOLIA_RPC_URL / SEPOLIA_PRIVATE_KEY）
 npx hardhat run scripts/deploy-proxy.ts --network sepolia
+PROXY_ADDRESS=<proxy地址> npx hardhat run scripts/upgrade-proxy.ts --network sepolia
 ```
+
+> 配置变量 `SEPOLIA_RPC_URL` / `SEPOLIA_PRIVATE_KEY` 的设置方式见上文「Make a deployment to Sepolia」一节：可通过 `npx hardhat keystore set SEPOLIA_PRIVATE_KEY` 交互式写入，或以环境变量方式提供。
 
 ### Hardhat 3 下的关键 API
 
@@ -98,6 +101,8 @@ const admin = await api.erc1967.getAdminAddress(await proxy.getAddress());
 ```
 
 `deployProxy` 会自动：校验合约升级安全性 → 部署逻辑实现 → 部署 `ProxyAdmin` → 部署 `TransparentUpgradeableProxy` → 调用 `initialize(...)`。`upgradeProxy` 复用既有 `ProxyAdmin`，仅替换实现地址，并校验新旧存储布局兼容。
+
+> **生产环境注意**：`deployProxy` 自动部署的 `ProxyAdmin` 默认归部署者所有。生产环境应通过 `admin.transferProxyAdminOwnership` 将 ProxyAdmin 所有权转交给多签/时间锁，避免单一私钥掌控升级权。
 
 ### 新项目如何照抄
 1. 安装依赖并注册插件（见 `hardhat.config.ts`）。

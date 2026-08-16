@@ -62,5 +62,7 @@ describe("LogicV1 -> LogicV2 upgradeable example", function () {
 
     const implAfter = await upgradesApi.erc1967.getImplementationAddress(proxyAddress);
     expect(implAfter).not.to.equal(implBefore);
+
+    expect(await upgraded.owner()).to.equal(owner.address);
   });
 });

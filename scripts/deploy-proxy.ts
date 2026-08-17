@@ -7,18 +7,19 @@ async function main() {
   const upgradesApi = await upgrades(hre, connection);
 
   const [owner] = await ethers.getSigners();
-  const LogicV1 = await ethers.getContractFactory("LogicV1");
 
-  const proxy = await upgradesApi.deployProxy(LogicV1, [owner.address], { kind: "transparent" });
+  // 部署 TransLogicV1 逻辑合约（会自动部署一个 ProxyAdmin 合约，管理代理的升级）
+  const TransLogicV1 = await ethers.getContractFactory("TransLogicV1");
+  const initialValue = 42n;
+  const proxy = await upgradesApi.deployProxy(TransLogicV1, [owner.address, initialValue], { kind: "transparent" });
   await proxy.waitForDeployment();
   const proxyAddress = await proxy.getAddress();
 
-  console.log("Proxy      :", proxyAddress);
-  console.log("LogicV1    :", await upgradesApi.erc1967.getImplementationAddress(proxyAddress));
-  console.log("ProxyAdmin :", await upgradesApi.erc1967.getAdminAddress(proxyAddress));
+  console.log("Proxy       :", proxyAddress);
+  console.log("TransLogicV1:", await upgradesApi.erc1967.getImplementationAddress(proxyAddress));
+  console.log("ProxyAdmin  :", await upgradesApi.erc1967.getAdminAddress(proxyAddress));
 
-  await proxy.setValue(42n);
-  console.log("value      :", (await proxy.value()).toString());
+  console.log("value       :", (await proxy.value()).toString());
 }
 
 main().catch((err) => {
